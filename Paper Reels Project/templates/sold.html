@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="mb-4">Sold Reels</h2>
+
+<!-- Search input (live) -->
+<div class="mb-3">
+  <input type="text" id="searchInput" class="form-control" placeholder="Search by Size, Mill or Customer..." onkeyup="filterTable()">
+</div>
+
+<!-- Sold reels table -->
+<table class="table table-striped table-hover" id="soldTable">
+  <thead class="table-dark">
+    <tr>
+      <th>S.No</th>
+      <th>Size</th>
+      <th>GSM</th>
+      <th>BF</th>
+      <th>Weight</th>
+      <th>Paper Mill</th>
+      <th>Qty Sold</th>
+      <th>Sold To</th>
+      <th>Sold Date</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {# Render logs exactly in the backend order (no grouping) #}
+    {% for item in logs %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ item.size }}</td>
+      <td>{{ item.gsm }}</td>
+      <td>{{ item.bf }}</td>
+      <td>{{ item.wt }}</td>
+      <td>{{ item.paper_mill }}</td>
+      <td>{{ item.quantity_sold }}</td>
+      <td>{{ item.sold_to }}</td>
+      <td>{{ item.sold_date.strftime('%d-%b-%Y') if item.sold_date else '' }}</td>
+      <td>
+        <a href="{{ url_for('edit_sold', sold_id=item.id) }}" class="btn btn-warning btn-sm">Edit</a>
+        <form method="POST" action="{{ url_for('delete_sold_record', sold_id=item.id) }}" class="d-inline" onsubmit="return confirm('Delete this sold record?');">
+          <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<script>
+function filterTable() {
+  const filter = document.getElementById('searchInput').value.toLowerCase().trim();
+  const rows = document.querySelectorAll('#soldTable tbody tr');
+
+  rows.forEach(row => {
+    // columns: 1=Size, 5=Paper Mill, 7=Sold To, 8=Sold Date (0-based index in td: 1,5,7)
+    const tds = row.getElementsByTagName('td');
+    if (!tds || tds.length === 0) return;
+
+    const size = (tds[1]?.textContent || '').toLowerCase();
+    const mill = (tds[5]?.textContent || '').toLowerCase();
+    const soldTo = (tds[7]?.textContent || '').toLowerCase();
+    const soldDate = (tds[8]?.textContent || '').toLowerCase();
+
+    const matched = (
+      size.includes(filter) ||
+      mill.includes(filter) ||
+      soldTo.includes(filter) ||
+      soldDate.includes(filter)
+    );
+
+    row.style.display = (filter === '' || matched) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+# Python virtual environment
+venv/
+
+# Database files (do NOT upload your data!)
+*.db
+
+# Cache files
+__pycache__/
+*.pyc
+
+# Logs
+*.log
+
+# IDE/Editor settings
+.vscode/

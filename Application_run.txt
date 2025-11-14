@@ -1,0 +1,23 @@
+# For Enviroment Activation
+
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force
+venv\Scripts\activate
+
+# To run the code
+python app.py (or) flask run
+
+
+# to delete in sold reels from data base:
+python
+
+from app import app, db, SoldReel                                     
+with app.app_context():
+    reels = SoldReel.query.all()
+    print(reels)
+
+with app.app_context():
+    reel = SoldReel.query.get(1)
+    db.session.delete(reel)
+    db.session.commit()
+
+exit()
