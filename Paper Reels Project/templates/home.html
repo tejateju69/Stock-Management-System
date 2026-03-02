@@ -1,94 +1,365 @@
 {% extends 'base.html' %}
-
 {% block content %}
-<h2 class="mb-4">Available Paper Reels</h2>
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h2 class="mb-0">Available Paper Reels</h2>
 
-<!-- Export button -->
-<div class="mb-3">
-  <a href="{{ url_for('export_stock') }}" class="btn btn-success">Download Available Stock (Excel/CSV)</a>
+  <div class="d-flex gap-2">
+    <!-- Download Available Stock -->
+    <a href="{{ url_for('export_stock') }}" class="btn btn-success btn-sm">
+      <i class="fa fa-download me-1"></i> Download Stock
+    </a>
+
+    <!-- Add Single Reel button (existing) -->
+    <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addSingleModal">
+      <i class="fa fa-plus me-1"></i> Add Reel
+    </button>
+
+    <!-- Batch Add button -->
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#batchAddModal">
+      <i class="fa fa-layer-group me-1"></i> Add Multiple Reels
+    </button>
+
+    <!-- View toggle -->
+    <div class="btn-group ms-2" role="group" aria-label="View toggle">
+      <input type="radio" class="btn-check" name="view" id="viewTable" autocomplete="off" checked>
+      <label class="btn btn-outline-primary btn-sm" for="viewTable"><i class="fa fa-table"></i></label>
+
+      <input type="radio" class="btn-check" name="view" id="viewCards" autocomplete="off">
+      <label class="btn btn-outline-primary btn-sm" for="viewCards"><i class="fa fa-th-large"></i></label>
+    </div>
+  </div>
 </div>
 
-<!-- Add New Reel Form -->
-<form method="POST" action="{{ url_for('add_reel') }}" class="row g-2 mb-4">
-  <div class="col-md-2"><input name="size" class="form-control" placeholder="Size" required></div>
-  <div class="col-md-1"><input name="gsm" type="number" class="form-control" placeholder="GSM"></div>
-  <div class="col-md-1"><input name="bf" type="number" class="form-control" placeholder="BF"></div>
-  <div class="col-md-1"><input name="wt" type="number" step="0.01" class="form-control" placeholder="Weight"></div>
-  <div class="col-md-3"><input name="paper_mill" class="form-control" placeholder="Paper Mill"></div>
-  <div class="col-md-1"><input name="quantity" type="number" class="form-control" placeholder="Qty" value="1" min="0"></div>
-  <div class="col-md-2"><input name="date_added" type="date" class="form-control" placeholder="Arrival Date" required></div>
-  <div class="col-md-2 d-grid"><button class="btn btn-primary">Add Reel</button></div>
-</form>
-
-<!-- Search Bar -->
+<!-- Search -->
 <div class="mb-3">
-    <input type="text" id="searchInput" class="form-control" placeholder="Search by size or mill..." onkeyup="searchTable()">
+  <button class="btn btn-success btn-sm mb-2" onclick="openSellSelectedModal()">Sell Selected</button>
+  <input id="globalSearch" type="text" class="form-control" placeholder="Search by size, mill, or reel..." oninput="filterReels()">
 </div>
 
-<!-- Reels Table -->
-<table class="table table-striped table-hover" id="reelsTable">
-    <thead>
+<!-- TABLE VIEW -->
+<div id="tableView">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle" id="reelsTable">
+      <thead class="table-light">
         <tr>
-            <th>S.No</th>
-            <th>Size</th>
-            <th>GSM</th>
-            <th>BF</th>
-            <th>Weight</th>
-            <th>Mill</th>
-            <th>Quantity</th>
-            <th>Date Arrived</th> <!-- ✅ NEW COLUMN -->
-            <th>Sell</th>
-            <th>Actions</th>
+          <th>#</th>
+          <th>✓</th>
+          <th>Size</th>
+          <th>GSM</th>
+          <th>BF</th>
+          <th>Weight</th>
+          <th>Mill</th>
+          <th>Arrived</th>
+          <th>Actions</th>
         </tr>
-    </thead>
-    <tbody>
+      </thead>
+      <tbody>
         {% for reel in reels %}
-        <tr {% if reel.quantity <= 2 %} class="table-danger" {% endif %}>
-            <td>{{ loop.index }}</td>
-            <td>{{ reel.size }}</td>
-            <td>{{ reel.gsm }}</td>
-            <td>{{ reel.bf }}</td>
-            <td>{{ reel.wt }}</td>
-            <td>{{ reel.paper_mill }}</td>
-            <td>{{ reel.quantity }}</td>
-            <td>{{ reel.date_added.strftime("%d-%b-%Y") if reel.date_added else "—" }}</td> <!-- ✅ Show date -->
-            <td>
-                <!-- ✅ Sell Form with Manual Date -->
-                <form method="POST" action="{{ url_for('sell_reel', reel_id=reel.id) }}" class="d-flex flex-wrap gap-1 align-items-center">
-                    <input type="number" name="sell_qty" min="1" max="{{ reel.quantity }}" value="1" 
-                           class="form-control form-control-sm" style="width:80px;" required>
-                    <input type="text" name="sold_to" placeholder="Customer" 
-                           class="form-control form-control-sm" style="width:140px;" required>
-                    <!-- ✅ Manual date input -->
-                    <input type="date" name="sold_date" class="form-control form-control-sm" style="width:150px;" required>
-                    <button type="submit" class="btn btn-success btn-sm">Sell</button>
-                </form>
-            </td>
-            <td>
-                <a href="{{ url_for('edit_reel', reel_id=reel.id) }}" class="btn btn-warning btn-sm">Edit</a>
-                <form method="POST" action="{{ url_for('delete_reel', reel_id=reel.id) }}" 
-                      class="d-inline" onsubmit="return confirm('Delete this reel?');">
-                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                </form>
-            </td>
+        <tr data-search="{{ reel.size }} {{ reel.paper_mill }} {{ reel.reel_no or '' }}">
+          <td><input type="checkbox" class="reel-checkbox" value="{{ reel.id }}"></td>
+          <td>{{ loop.index }}</td>
+          <td>{{ reel.size }}</td>
+          <td>{{ reel.gsm }}</td>
+          <td>{{ reel.bf }}</td>
+          <td>{{ reel.wt }}</td>
+          <td>{{ reel.paper_mill }}</td>
+          <td>{{ reel.date_added.strftime('%d-%b-%Y') if reel.date_added else '—' }}</td>
+          <td class="d-flex gap-1">
+            <button class="btn btn-success btn-sm" onclick="openSellModal({{ reel.id }}, '{{ reel.size }}')">Sell</button>
+            <a href="{{ url_for('edit_reel', reel_id=reel.id) }}" class="btn btn-warning btn-sm">Edit</a>
+            <form method="POST" action="{{ url_for('delete_reel', reel_id=reel.id) }}" class="d-inline" onsubmit="return confirm('Delete this reel?');">
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </td>
         </tr>
         {% endfor %}
-    </tbody>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- CARD VIEW -->
+<div id="cardView" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3" style="display:none;">
+  {% for reel in reels %}
+  <div class="col position-relative" data-search="{{ reel.size }} {{ reel.paper_mill }} {{ reel.reel_no or '' }}">
+    <input type="checkbox" class="reel-checkbox position-absolute" 
+           style="top:8px; right:12px; transform:scale(1.3);" 
+           value="{{ reel.id }}">
+    <div class="reel-card p-3 h-100 d-flex flex-column justify-content-between">
+      <div>
+        <h5 class="mb-1">{{ reel.size }} <small class="text-muted">({{ reel.gsm }} GSM)</small></h5>
+        <p class="mb-1 small"><strong>BF:</strong> {{ reel.bf }} &nbsp; <strong>Wt:</strong> {{ reel.wt }}</p>
+        <p class="mb-1 small"><strong>Mill:</strong> {{ reel.paper_mill }}</p>
+        <p class="mb-1 small"><strong>Arrived:</strong> {{ reel.date_added.strftime('%d-%b-%Y') if reel.date_added else '—' }}</p>
+      </div>
+
+      <div class="d-flex gap-2 mt-2">
+        <button class="btn btn-success btn-sm w-100" onclick="openSellModal({{ reel.id }}, '{{ reel.size }}')">Sell</button>
+        <a class="btn btn-warning btn-sm w-100" href="{{ url_for('edit_reel', reel_id=reel.id) }}">Edit</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- SINGLE ADD Modal -->
+<div class="modal fade" id="addSingleModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-md">
+    <form method="POST" action="{{ url_for('add_reel') }}" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Add New Reel</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body row g-2">
+        <div class="col-6"><input name="size" class="form-control" placeholder="Size" required></div>
+        <div class="col-3"><input name="gsm" type="number" class="form-control" placeholder="GSM"></div>
+        <div class="col-3"><input name="bf" type="number" class="form-control" placeholder="BF"></div>
+        <div class="col-6"><input name="wt" type="number" step="0.01" class="form-control" placeholder="Weight"></div>
+        <div class="col-6"><input name="paper_mill" class="form-control" placeholder="Paper Mill"></div>
+        <div class="col-6"><input name="quantity" type="number" class="form-control" placeholder="Qty" value="1" min="1"></div>
+        <div class="col-6"><input name="date_added" type="date" class="form-control" placeholder="Arrival date"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" type="submit">Add Reel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- BATCH ADD Modal -->
+<div class="modal fade" id="batchAddModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form method="POST" action="{{ url_for('batch_add') }}" class="modal-content" id="batchAddForm">
+      <div class="modal-header">
+        <h5 class="modal-title">Add Multiple Reels (Batch)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <div class="row g-2 mb-3">
+          <div class="col-md-3"><input name="size" class="form-control" placeholder="Size (common)" required></div>
+          <div class="col-md-2"><input name="gsm" type="number" class="form-control" placeholder="GSM"></div>
+          <div class="col-md-2"><input name="bf" type="number" class="form-control" placeholder="BF"></div>
+          <div class="col-md-3"><input name="paper_mill" class="form-control" placeholder="Paper Mill"></div>
+          <div class="col-md-2"><input name="date_added" type="date" class="form-control" placeholder="Arrival date"></div>
+        </div>
+
+        <div>
+          <label class="form-label">Weights (one row = one reel)</label>
+            <table class="table table-sm" id="weightsTable">
+              <thead>
+                <tr>
+                  <th style="width:90%;">Weight (paste multiple allowed)</th>
+                  <th style="width:10%;">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+              <tr>
+                <td>
+                  <input name="weights[]" type="text"
+                        class="form-control weight-input"
+                        placeholder="e.g. 325.0"
+                        onkeydown="handleWeightKey(event, this)"
+                        onpaste="handlePaste(event, this)"
+                        required>
+                </td>
+                <td>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="removeRow(this)">-</button>
+                </td>
+              </tr>
+  </tbody>
 </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" type="submit">Add All Reels</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Sell Modal (shared single sell) -->
+<div class="modal fade" id="sellModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <form method="POST" id="sellForm" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Sell Reel</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="next" id="sell_next">
+        <div class="mb-2"><label class="form-label">Reel</label><input id="sellReelLabel" class="form-control" readonly></div>
+        <div class="mb-2"><label class="form-label">Quantity</label><input name="sell_qty" type="number" min="1" value="1" class="form-control" required></div>
+        <div class="mb-2"><label class="form-label">Sold To</label><input name="sold_to" class="form-control" placeholder="Customer/Company"></div>
+        <div class="mb-2"><label class="form-label">Date</label><input name="sold_date" type="date" class="form-control"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-success" type="submit">Confirm Sell</button>
+      </div>
+    </form>
+  </div>
+</div>
+<!-- Sell Selected Modal -->
+<div class="modal fade" id="sellSelectedModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm">
+    <form method="POST" action="/sell_multiple" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Sell Selected Reels</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+
+        <!-- Reel IDs -->
+        <input type="hidden" name="reel_ids" id="selectedReelIds">
+
+        <div class="mb-2">
+          <label class="form-label">Sold To</label>
+          <input name="sold_to" class="form-control" required>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label">Sold Date</label>
+          <input name="sold_date" type="date" class="form-control" required>
+        </div>
+
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-success">Sell</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
 
 <script>
-function searchTable() {
-    let input = document.getElementById('searchInput').value.toLowerCase();
-    let table = document.getElementById('reelsTable');
-    let trs = table.getElementsByTagName('tr');
 
-    for (let i = 1; i < trs.length; i++) {
-        let tds = trs[i].getElementsByTagName('td');
-        let show = false;
-        if (tds[1] && tds[1].innerText.toLowerCase().includes(input)) show = true;
-        if (tds[5] && tds[5].innerText.toLowerCase().includes(input)) show = true;
-        trs[i].style.display = show ? '' : 'none';
-    }
+  // view toggle
+  document.getElementById('viewTable').addEventListener('change', () => {
+    document.getElementById('tableView').style.display = '';
+    document.getElementById('cardView').style.display = 'none';
+  });
+  document.getElementById('viewCards').addEventListener('change', () => {
+    document.getElementById('tableView').style.display = 'none';
+    document.getElementById('cardView').style.display = '';
+  });
+
+  // filter both table rows and card columns
+  function filterReels() {
+    const q = document.getElementById('globalSearch').value.trim().toLowerCase();
+    document.querySelectorAll('#reelsTable tbody tr').forEach(tr => {
+      const text = (tr.dataset.search || '').toLowerCase();
+      tr.style.display = text.includes(q) ? '' : 'none';
+    });
+    document.querySelectorAll('#cardView [data-search]').forEach(col => {
+      const text = (col.dataset.search || '').toLowerCase();
+      col.style.display = text.includes(q) ? '' : 'none';
+    });
+  }
+
+  // open sell modal for a specific reel
+  function openSellModal(reelId, reelLabel) {
+    const sellForm = document.getElementById('sellForm');
+    sellForm.action = `/sell/${reelId}`;
+    document.getElementById('sellReelLabel').value = reelLabel;
+    document.getElementById('sell_next').value = window.location.pathname + window.location.search;
+    sellForm.sell_qty.value = 1;
+    sellForm.sold_to.value = '';
+    sellForm.sold_date.value = '';
+    var myModal = new bootstrap.Modal(document.getElementById('sellModal'));
+    myModal.show();
+  }
+
+  // Batch UX enhanced add/remove
+function addRow(focus = true) {
+  const tbody = document.querySelector('#weightsTable tbody');
+  const tr = document.createElement('tr');
+
+  tr.innerHTML = `
+    <td>
+      <input name="weights[]" type="text"
+             class="form-control weight-input"
+             placeholder="e.g. 325.0"
+             onkeydown="handleWeightKey(event, this)"
+             onpaste="handlePaste(event, this)"
+             required>
+    </td>
+    <td>
+      <button type="button" class="btn btn-danger btn-sm" onclick="removeRow(this)">-</button>
+    </td>
+  `;
+
+  tbody.appendChild(tr);
+  if (focus) tr.querySelector('input').focus();
 }
+
+function removeRow(btn) {
+  const tbody = document.querySelector('#weightsTable tbody');
+  if (tbody.children.length === 1) {
+    tbody.querySelector('input').value = '';
+    return;
+  }
+  btn.closest('tr').remove();
+}
+
+// Enter key → new row
+function handleWeightKey(e, input) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (input.value.trim() !== '') {
+      addRow();
+    }
+  }
+}
+
+// Paste multiple weights (newline separated)
+function handlePaste(e, input) {
+  e.preventDefault();
+  const values = (e.clipboardData || window.clipboardData)
+    .getData('text')
+    .split(/\r?\n/)
+    .map(v => v.trim())
+    .filter(v => v !== '');
+
+  if (!values.length) return;
+
+  input.value = values[0];
+
+  for (let i = 1; i < values.length; i++) {
+    addRow(false);
+    const inputs = document.querySelectorAll('.weight-input');
+    inputs[inputs.length - 1].value = values[i];
+  }
+}
+
+
+  
+  // prevent Enter from submitting search accidentally
+  document.getElementById('globalSearch').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') e.preventDefault();
+  });
+
+function openSellSelectedModal() {
+    const selected = [...document.querySelectorAll(".reel-checkbox:checked")]
+                     .map(cb => cb.value);
+
+    if (selected.length === 0) {
+        alert("No reels selected!");
+        return;
+    }
+
+    document.getElementById("selectedReelIds").value = selected.join(",");
+
+    var modal = new bootstrap.Modal(document.getElementById('sellSelectedModal'));
+    modal.show();
+}
+
 </script>
 {% endblock %}
