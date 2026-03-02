@@ -1,4 +1,5 @@
 # For Enviroment Activation
+ cd "C:\Users\DELL\OneDrive\Desktop\projects\Paper Reels Project\Paper Reels Project"
 
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process -Force
 venv\Scripts\activate
