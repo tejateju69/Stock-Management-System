@@ -12,6 +12,7 @@ from flask import send_file as flask_send_file
 app = Flask(__name__)
 app.secret_key = "dev-key"
 
+
 # ABSOLUTE DATABASE PATH (VERY IMPORTANT)
 print("Using Railway MySQL database...")
 
@@ -447,4 +448,4 @@ def dashboard():
     return render_template('dashboard.html')
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(host='0.0.0.0', port=5000, debug=True)
